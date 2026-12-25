@@ -1,0 +1,6 @@
+{
+  "name": "botarena-duel-2026",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" }
+}
