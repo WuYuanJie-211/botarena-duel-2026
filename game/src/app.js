@@ -129,8 +129,8 @@ export function renderVersionCompare() {
           <div class="bar-row"><span>v2</span><div><i class="bar v2" style="width:${row.averageY / maxScore * 100}%"></i></div><b>${fixed(row.averageY)}</b></div></div>`).join("")}
       </div>
       <div class="changes-wrap"><div class="data-caption"><h2>CHANGED ORDERS</h2><span>SORTED BY |PAYOFF DELTA|</span></div>
-        <table class="changes"><thead><tr><th>SEED</th><th>L / ORD</th><th>v1 &rarr; v2 BID</th><th>DELTA</th><th></th></tr></thead><tbody>${sample.map(row =>
-          `<tr><td>${row.seed}</td><td>${row.leg} / ${String(row.order).padStart(2, "0")}</td><td>${bidText(row.bidX)} &rarr; ${bidText(row.bidY)}</td><td class="${row.delta >= 0 ? "ink-green" : "ink-red"}">${signed(row.delta, 0)}</td><td><a href="${replayLink(row)}" title="Replay Taktik v2 vs ${escapeHtml(row.opponentName)}, seed ${row.seed}, leg ${row.leg}, order ${row.order}" aria-label="Replay changed order ${row.order} seed ${row.seed}">&rarr;</a></td></tr>`).join("")}</tbody>
+        <table class="changes"><thead><tr><th>SEED</th><th>OPPONENT</th><th>L / ORD</th><th>v1 &rarr; v2 BID</th><th>DELTA</th><th></th></tr></thead><tbody>${sample.map(row =>
+          `<tr><td>${row.seed}</td><td class="opponent-cell">${escapeHtml(row.opponentName)}</td><td>${row.leg} / ${String(row.order).padStart(2, "0")}</td><td>${bidText(row.bidX)} &rarr; ${bidText(row.bidY)}</td><td class="${row.delta >= 0 ? "ink-green" : "ink-red"}">${signed(row.delta, 0)}</td><td><a href="${replayLink(row)}" title="Replay Taktik v2 vs ${escapeHtml(row.opponentName)}, seed ${row.seed}, leg ${row.leg}, order ${row.order}" aria-label="Replay changed order ${row.order} vs ${escapeHtml(row.opponentName)} seed ${row.seed}">&rarr;</a></td></tr>`).join("")}</tbody>
         </table>
         <div class="comparison-note"><b>PAIRED, NOT CHERRY-PICKED</b><span>Same orders, opponents and starting seats. A changed order has a different winner or version payoff. Bids alone do not count.</span></div>
       </div>
@@ -274,7 +274,7 @@ function curve(kind, prefix) {
 
 function recentRecords(prefix) {
   const revealed = state.log.legs[state.leg].events.slice(0, prefix.orderIndex);
-  if (revealed.length < 4) return revealed.slice(-3).reverse();
+  if (revealed.length < 4) return revealed.slice(-3).sort((a, b) => a.order - b.order);
   const current = revealed.at(-1);
   const selected = [current];
   const wanted = [
@@ -291,7 +291,7 @@ function recentRecords(prefix) {
     if (selected.length === 3) break;
     if (!selected.includes(event)) selected.push(event);
   }
-  return selected;
+  return selected.sort((a, b) => a.order - b.order);
 }
 
 function decisionTitle(event) {

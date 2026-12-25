@@ -255,6 +255,7 @@ table { border-collapse: collapse; width: 100%; text-align: left; }
 .changes { border-top: 2px solid var(--line); }
 .changes th { font-size: 10px; padding: 8px 5px; border-bottom: 2px solid var(--line); }
 .changes td { font-size: 24px; padding: 12px 5px; font-weight: 800; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.changes td.opponent-cell { font-size: 18px; }
 .changes a { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; font-size: 28px; color: var(--blue); text-decoration: none; }
 .comparison-note { margin-top: 14px; padding: 10px 12px; border-left: 4px solid var(--amber); background: var(--amber-wash); display: flex; flex-direction: column; gap: 6px; font-size: 10px; line-height: 1.35; }
 .comparison-note span { font-size: 12px; max-width: 550px; }
@@ -433,8 +434,9 @@ textarea { display: block; resize: vertical; width: 100%; min-height: 166px; hei
   .kpi-strip > div > small { font-size: 9px; }
   .kpi-strip strong small { font-size: 16px; }
   .opponent-row > div:first-child, .opponent-row strong { font-size: 23px; }
-  .changes th { font-size: 8px; padding: 7px 2px; }
-  .changes td { font-size: 13px; padding: 10px 2px; }
+  .changes th { font-size: 7px; padding: 7px 1px; }
+  .changes td { font-size: 11px; padding: 10px 1px; }
+  .changes td.opponent-cell { font-size: 9px; }
   .changes a { width: 24px; font-size: 24px; }
   .comparison-note span { font-size: 11px; }
   .developer-view .report-heading h1 { font-size: 26px; }
