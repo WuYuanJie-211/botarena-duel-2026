@@ -35,11 +35,14 @@ const dossier = buildDossier(output, {
 if (dossier.byteLength >= 1572864) throw new Error("Dossier must be below 1.5 MiB");
 writeFileSync(join(output, "dossier.json"), dossier);
 function makeWorldReadable(directory: string): void {
-  chmodSync(directory, 0o755);
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
+    try {
+      chmodSync(path, entry.isDirectory() ? 0o755 : 0o644);
+    } catch {
+      // A path the runner does not own keeps its mode; never fail the run.
+    }
     if (entry.isDirectory()) makeWorldReadable(path);
-    else chmodSync(path, 0o644);
   }
 }
 makeWorldReadable(output);
