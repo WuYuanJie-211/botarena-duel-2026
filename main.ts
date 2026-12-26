@@ -1,4 +1,4 @@
-import { cpSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve, join, relative, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildDossier } from "./vendor/makefun-game.ts";
@@ -34,4 +34,13 @@ const dossier = buildDossier(output, {
 });
 if (dossier.byteLength >= 1572864) throw new Error("Dossier must be below 1.5 MiB");
 writeFileSync(join(output, "dossier.json"), dossier);
+function makeWorldReadable(directory: string): void {
+  chmodSync(directory, 0o755);
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) makeWorldReadable(path);
+    else chmodSync(path, 0o644);
+  }
+}
+makeWorldReadable(output);
 console.log(`BotArena dossier: ${dossier.byteLength} bytes`);
