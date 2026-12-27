@@ -123,9 +123,9 @@ export const EXAMPLE_PRESET = Object.freeze({
 });
 
 export const BOT_DESCRIPTIONS = Object.freeze({
-  sprint: "Minimum legal bid. Volume first; capacity can run out early.",
-  marge: "Always the ceiling. Gives up volume to protect profit per order.",
-  "taktik-v1": "Mid-margin bidding with a scarcity markup below nine capacity.",
-  "taktik-v2": "Reserves early capacity for small, profitable orders; releases it late.",
-  "zufall-fix": "Seeded, stateless integer mixing. No wall clock or random global state."
+  sprint: "Pass if capacity is below size or ceiling is not above cost; otherwise bid cost + 1.",
+  marge: "Pass if capacity is below size or ceiling is not above cost; otherwise bid the ceiling.",
+  "taktik-v1": "Base markup is max(1,floor((ceiling-cost)/2)); add 2 below 9 capacity before order 20; clamp to ceiling.",
+  "taktik-v2": "Pass early on size >= 4 or room < size*3; before order 25 also pass below 7 capacity if room < size*4; else bid ceiling-1, except order 25+ ceiling.",
+  "zufall-fix": "If feasible, bid cost+1 plus a stateless 32-bit mix of seed, leg, order and seat modulo the integer room."
 });

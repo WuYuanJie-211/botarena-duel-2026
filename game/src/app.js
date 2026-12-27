@@ -36,21 +36,21 @@ export function renderLiveDuel() {
   const order = event || state.log.orders[0];
   return `<section class="arena-view" aria-label="Live duel">
     <div class="section-top">
-      <div class="page-label"><span class="live-dot"></span><h1>SEALED-BID DUEL</h1><span class="eyebrow">${state.playing ? "PLAYING" : "PAUSED"} / ${state.order} REVEALED</span></div>
+      <div class="page-label"><span class="live-dot"></span><h1>SEALED-BID DUEL</h1><span class="eyebrow">&middot; DETERMINISTIC &middot; ${state.playing ? "PLAYING" : "PAUSED"} / ${state.order} REVEALED</span></div>
       ${matchForm()}
     </div>
     <div class="order-band">
       <div class="order-heading"><span class="eyebrow">LEG ${state.leg + 1} / 2</span><strong>ORDER <b>${String(state.order).padStart(2, "0")}</b><small>/ 30</small></strong></div>
       ${[["SIZE", order.size, "UNITS"], ["COST", order.cost, "3 x SIZE"], ["CEILING", order.ceiling, "MAX BID"]].map(([label, value, sub]) =>
         `<div class="order-metric"><span class="eyebrow">${label}</span><strong>${value}</strong><small>${sub}</small></div>`).join("")}
-      <div class="leg-note"><b>${state.leg ? "SEATS SWAPPED" : "FIRST SEATING"}</b><span>24 CAPACITY / BOT / LEG</span></div>
+      <div class="leg-note"><b>LEG ${state.leg + 1} &middot; ${state.leg ? "B&rarr;S1 &middot; A&rarr;S2" : "A&rarr;S1 &middot; B&rarr;S2"}</b><span>24 CAPACITY / BOT / LEG</span></div>
     </div>
     <div class="seats">${[0, 1].map(seat => seatPanel(prefix, seat)).join("")}</div>
     <div class="outcome-banner ${event?.resolution === "SEAT_1_TIE" ? "tie" : event?.winner ? "positive" : "negative"}">
       <b>${event ? decisionTitle(event) : "READY TO REVEAL ORDER 01"}</b>
       <span>${event?.winner ? `PAYOFF +${event.payoff} (${event.bids[event.winner - 1]} - ${event.cost})` : "NO CAPACITY CONSUMED"}</span>
     </div>
-    <div class="transport-row">${transport()}<span class="micro-note">LOWEST VALID WINS <b>&middot; TIE &rarr; SEAT 1</b></span>${legSwitch()}</div>
+    <div class="transport-row">${transport()}${orderLegend()}${legSwitch()}</div>
     ${timeline()}
     <div class="chart-strip">${curve("capacity", prefix)}${curve("score", prefix)}</div>
   </section>`;
@@ -66,12 +66,12 @@ export function renderReplay() {
       ${transport()}${legSwitch()}<label class="speed-label">SPEED <select id="speed" aria-label="Replay speed"><option value="1200" ${state.speed === 1200 ? "selected" : ""}>1x</option><option value="600" ${state.speed === 600 ? "selected" : ""}>2x</option><option value="250" ${state.speed === 250 ? "selected" : ""}>4x</option></select></label>
     </div>
     ${timeline()}
-    <label class="scrub-label"><span>REVEALED PREFIX</span><input id="scrubber" type="range" min="0" max="30" value="${state.order}" aria-label="Revealed orders"><output>${state.order}/30</output></label>
+    <label class="scrub-label"><span>REVEALED PREFIX</span><input id="scrubber" type="range" min="0" max="30" value="${state.order}" aria-label="Revealed orders"><output>${state.order}/30</output><span class="event-legend replay-legend" aria-label="Order result colors"><span><i class="event-swatch event-seat-1"></i>S1</span><span><i class="event-swatch event-seat-2"></i>S2</span><span><i class="event-swatch event-tie"></i>TIE</span><span><i class="event-swatch event-pass"></i>PASS</span></span></label>
     <div class="decision-banner ${event?.resolution === "SEAT_1_TIE" ? "tie" : event?.winner ? "positive" : "negative"}">
       <strong>${event ? decisionTitle(event) : "NO ORDERS REVEALED"}</strong>
       <span>${event ? decisionDetail(event) : "BOTH SEATS START AT 24 CAPACITY / 0 SCORE"}</span>
     </div>
-    <div class="records-heading"><h2>DECISION RECORD</h2><span>${botName(prefix.seats[0])} / ${botName(prefix.seats[1])}</span></div>
+    <div class="records-heading"><h2>DECISION RECORD &middot; LAST ${records.length} OF ${prefix.orderIndex}</h2><span>${botName(prefix.seats[0])} / ${botName(prefix.seats[1])}</span></div>
     <table class="recent-table"><thead><tr><th>ORDER</th><th>S1 / S2 BID</th><th>RESOLUTION</th><th>PAYOFF</th></tr></thead>
       <tbody>${records.map(record => `<tr><td>L${state.leg + 1}&middot;${String(record.order).padStart(2, "0")}</td><td>${bidText(record.bids[0])} / ${bidText(record.bids[1])}</td><td>${recordLabel(record)}</td><td class="${record.winner ? "ink-green" : "ink-red"}">${record.winner ? "+" + record.payoff : "0"}</td></tr>`).join("") ||
         `<tr><td colspan="4">No reveals in this prefix.</td></tr>`}</tbody>
@@ -83,28 +83,35 @@ export function renderReplay() {
 export function renderLeaderboard() {
   if (!state.league) state.league = runRoundRobinLeaderboard(BUILTIN_BOTS, FIXED_SEEDS);
   const league = state.league;
+  const rankedIndices = league.standings.map(row => league.bots.indexOf(row.id));
+  const pairGames = league.matrix[rankedIndices[0]][rankedIndices[1]].games;
   return `<section class="leaderboard-view" aria-label="Round-robin leaderboard">
     <div class="report-heading"><h1>ROUND-ROBIN LEADERBOARD</h1><span class="stamp">FIXED SUITE</span></div>
     <div class="report-subtitle">5 BOTS <i>/</i> BOTH SEATS <i>/</i> 12 SEEDS <span>${league.duelCount} DUELS</span></div>
+    ${selectedDuelLabel()}
     <div class="league-grid">
       <div class="standings-wrap">
         <div class="data-caption"><h2>STANDINGS</h2><span>WIN 3 &middot; DRAW 1 &middot; LOSS 0</span></div>
         <table class="standings"><thead><tr><th>#</th><th>BOT</th><th>W-D-L</th><th>PTS</th><th>AVG</th></tr></thead>
-          <tbody>${league.standings.map((row, i) => `<tr class="${i === 0 ? "leader-row" : ""}"><td>${i + 1}</td><th>${escapeHtml(row.name)}</th><td>${row.wins}-${row.draws}-${row.losses}</td><td>${row.points}</td><td>${fixed(row.average)}</td></tr>`).join("")}</tbody>
+          <tbody>${league.standings.map((row, i) => `<tr data-bot-id="${row.id}" class="${i === 0 ? "leader-row" : ""}"><td>${i + 1}</td><th>${escapeHtml(row.name)}</th><td>${row.wins}-${row.draws}-${row.losses}</td><td>${row.points}</td><td>${fixed(row.average)}</td></tr>`).join("")}</tbody>
         </table>
         <div class="table-foot"><b>${league.standings[0].games} DUELS / BOT</b><span>AVG = TOTAL SCORE / DUEL</span></div>
       </div>
       <div class="matrix-wrap">
-        <div class="data-caption"><h2>HEAD-TO-HEAD</h2><span>AVG SCORE DIFFERENCE</span></div>
-        <table class="matrix"><thead><tr><th aria-label="Row bot versus column bot"></th>${ABBREVIATIONS.map(name => `<th>${name}</th>`).join("")}</tr></thead>
-          <tbody>${league.matrix.map((row, i) => `<tr><th>${ABBREVIATIONS[i]}</th>${row.map((cell, j) =>
-            `<td class="${i === j ? "diagonal" : cell.average > 0 ? "positive" : cell.average < 0 ? "negative" : "tie"}" title="${escapeHtml(BUILTIN_BOTS[i].name)} vs ${escapeHtml(BUILTIN_BOTS[j].name)}: ${cell.games} duels">${i === j ? "&middot;" : signed(cell.average, 0)}</td>`).join("")}</tr>`).join("")}</tbody>
+        <div class="data-caption"><h2>HEAD-TO-HEAD</h2></div>
+        <table class="matrix"><thead><tr><th aria-label="Row bot versus column bot"></th>${rankedIndices.map(index => `<th data-bot-id="${league.bots[index]}">${ABBREVIATIONS[index]}</th>`).join("")}</tr></thead>
+          <tbody>${rankedIndices.map(i => `<tr data-bot-id="${league.bots[i]}"><th>${ABBREVIATIONS[i]}</th>${rankedIndices.map(j => {
+            const cell = league.matrix[i][j];
+            return `<td class="${i === j ? "diagonal" : cell.average > 0 ? "positive" : cell.average < 0 ? "negative" : "tie"}" title="${escapeHtml(BUILTIN_BOTS[i].name)} vs ${escapeHtml(BUILTIN_BOTS[j].name)}: ${cell.games} duels">${i === j ? "&middot;" : signed(cell.average, 0)}</td>`;
+          }).join("")}</tr>`).join("")}</tbody>
         </table>
-        <div class="matrix-key"><span>S Sprint</span><span>M Marge</span><span>T1 v1</span><span>T2 v2</span><span>Z Zufall-fix</span></div>
+        <p class="matrix-explainer">ROW &minus; COLUMN &middot; avg score per duel &middot; ${pairGames} duels per pairing (${league.seeds.length} seeds &times; 2 seats)</p>
+        <div class="matrix-key">${rankedIndices.map(index => `<span>${ABBREVIATIONS[index]} ${escapeHtml(BUILTIN_BOTS[index].name)}</span>`).join("")}</div>
       </div>
     </div>
     <div class="league-audit"><div><b>SEAT AUDIT</b><span>AVERAGE SCORE / LEG</span></div>${league.standings.map(row => `<div><b>${escapeHtml(row.name)}</b><span><em class="ink-blue">S1 ${fixed(row.seat1Score / row.games)}</em> / <em class="ink-orange">S2 ${fixed(row.seat2Score / row.games)}</em></span></div>`).join("")}</div>
-    <details class="suite-seeds"><summary>12 FIXED SEEDS</summary><code>${FIXED_SEEDS.join(" / ")}</code></details>
+    <p class="audit-rounding">Leg means round independently to 0.1; their sum can differ from the rounded total by 0.1.</p>
+    <div class="suite-seeds"><b>${FIXED_SEEDS.length} FIXED SEEDS</b><code>${FIXED_SEEDS.join(", ")}</code></div>
   </section>`;
 }
 
@@ -112,15 +119,17 @@ export function renderVersionCompare() {
   if (!state.comparison) state.comparison = compareBotVersions("taktik-v1", "taktik-v2",
     BUILTIN_BOTS.filter(bot => OPPONENTS.includes(bot.id)), FIXED_SEEDS);
   const data = state.comparison;
-  const sample = uniqueChanges(data.changedOrders).slice(0, 4);
+  const sample = data.changedOrders.slice(0, 4);
+  const changedPercent = Math.round(data.changedOrders.length / data.comparedOrderPairs * 100);
   const maxScore = Math.max(...data.opponents.flatMap(row => [row.averageX, row.averageY]), 1);
   return `<section class="compare-view" aria-label="Bot version comparison">
     <div class="report-heading"><h1>VERSION COMPARE: <span>Taktik v2 vs v1</span></h1></div>
     <div class="report-subtitle">3 SAME OPPONENTS <i>/</i> 12 SAME SEEDS <span>${data.gamesPerVersion} DUELS / VERSION</span></div>
+    ${selectedDuelLabel()}
     <div class="kpi-strip">
       <div><span>AVG SCORE DELTA</span><strong class="${data.averageDelta >= 0 ? "ink-green" : "ink-red"}">${signed(data.averageDelta)}</strong><small>${fixed(data.averageX)} &rarr; ${fixed(data.averageY)} PTS</small></div>
       <div><span>WIN RATE DELTA</span><strong class="${data.winDelta >= 0 ? "ink-green" : "ink-red"}">${signed(data.winDelta * 100)}<small>pp</small></strong><small>${data.winsX}/${data.gamesPerVersion} &rarr; ${data.winsY}/${data.gamesPerVersion} WINS</small></div>
-      <div><span>CHANGED ORDERS</span><strong class="ink-amber">${data.changedOrders.length}</strong><small>OF ${data.comparedOrderPairs} PAIRED REVEALS</small></div>
+      <div><span>CHANGED RESOLUTIONS</span><strong class="ink-amber">${data.changedOrders.length}</strong><small>OF ${groupedInteger(data.comparedOrderPairs)} PAIRED REVEALS &middot; ${changedPercent}%</small></div>
     </div>
     <div class="compare-grid">
       <div class="opponent-chart"><div class="data-caption"><h2>BY OPPONENT</h2><span><i class="swatch v1"></i> v1 <i class="swatch v2"></i> v2</span></div>
@@ -128,9 +137,9 @@ export function renderVersionCompare() {
           <div class="bar-row"><span>v1</span><div><i class="bar v1" style="width:${row.averageX / maxScore * 100}%"></i></div><b>${fixed(row.averageX)}</b></div>
           <div class="bar-row"><span>v2</span><div><i class="bar v2" style="width:${row.averageY / maxScore * 100}%"></i></div><b>${fixed(row.averageY)}</b></div></div>`).join("")}
       </div>
-      <div class="changes-wrap"><div class="data-caption"><h2>CHANGED ORDERS</h2><span>SORTED BY |PAYOFF DELTA|</span></div>
-        <table class="changes"><thead><tr><th>SEED</th><th>OPPONENT</th><th>L / ORD</th><th>v1 &rarr; v2 BID</th><th>DELTA</th><th></th></tr></thead><tbody>${sample.map(row =>
-          `<tr><td>${row.seed}</td><td class="opponent-cell">${escapeHtml(row.opponentName)}</td><td>${row.leg} / ${String(row.order).padStart(2, "0")}</td><td>${bidText(row.bidX)} &rarr; ${bidText(row.bidY)}</td><td class="${row.delta >= 0 ? "ink-green" : "ink-red"}">${signed(row.delta, 0)}</td><td><a href="${replayLink(row)}" title="Replay Taktik v2 vs ${escapeHtml(row.opponentName)}, seed ${row.seed}, leg ${row.leg}, order ${row.order}" aria-label="Replay changed order ${row.order} vs ${escapeHtml(row.opponentName)} seed ${row.seed}">&rarr;</a></td></tr>`).join("")}</tbody>
+      <div class="changes-wrap"><div class="data-caption"><h2>TOP 4 OF ${groupedInteger(data.changedOrders.length)} &middot; SORTED BY |PAYOFF DELTA|</h2></div>
+        <table class="changes"><thead><tr><th>SEED</th><th>OPPONENT</th><th>v1 SEAT</th><th>LEG&middot;ORD</th><th>SIZE / COST</th><th>v1 &rarr; v2 BID</th><th>DELTA</th><th></th></tr></thead><tbody>${sample.map(row =>
+          `<tr><td data-label="SEED">${row.seed}</td><td data-label="OPPONENT" class="opponent-cell">${escapeHtml(row.opponentName)}</td><td data-label="v1 SEAT">S${row.versionSeat}</td><td data-label="LEG&middot;ORD">${row.leg}&middot;${String(row.order).padStart(2, "0")}</td><td data-label="SIZE / COST">${row.size}u (${row.cost})</td><td data-label="v1 &rarr; v2 BID">${bidText(row.bidX)} &rarr; ${bidText(row.bidY)}</td><td data-label="DELTA" class="${row.delta >= 0 ? "ink-green" : "ink-red"}">${signed(row.delta, 0)}</td><td data-label="REPLAY"><a href="${replayLink(row)}" title="Replay Taktik v2 vs ${escapeHtml(row.opponentName)}, seed ${row.seed}, v1 seat ${row.versionSeat}, leg ${row.leg}, order ${row.order}" aria-label="Replay changed order ${row.order} vs ${escapeHtml(row.opponentName)}, v1 seat ${row.versionSeat}">&rarr;</a></td></tr>`).join("")}</tbody>
         </table>
         <div class="comparison-note"><b>PAIRED, NOT CHERRY-PICKED</b><span>Same orders, opponents and starting seats. A changed order has a different winner or version payoff. Bids alone do not count.</span></div>
       </div>
@@ -194,7 +203,7 @@ function render() {
 function header() {
   return `<header class="app-header"><a class="brand" href="?view=arena" aria-label="BotArena home"><span class="brand-mark">B<span>:</span></span>BOTARENA</a>
     <nav aria-label="Main views">${VIEWS.map(view => `<button data-view="${view}" ${state.view === view ? 'aria-current="page"' : ""}>${view[0].toUpperCase() + view.slice(1)}</button>`).join("")}</nav>
-    <div class="header-identity"><div><span>SEED</span><strong>${state.seed}</strong></div><div><span>HASH</span><strong>${shortHash()}</strong></div></div></header>`;
+    <div class="header-identity"><div><span>SEED</span><strong>${state.seed}</strong></div><div class="digest-identity"><span>SHA-256</span><strong class="hash-prefix" title="${state.log.sha256}">${shortHash()}&hellip;</strong><button class="copy-hash icon-button" data-action="copy-hash" title="Copy full SHA-256 ${state.log.sha256}" aria-label="Copy full SHA-256 ${state.log.sha256}">${toolIcon("copy")}</button></div></div></header>`;
 }
 
 function ruleStrip() {
@@ -202,9 +211,14 @@ function ruleStrip() {
 }
 
 function footer() {
+  const verified = state.verification?.ok === true;
   return `<footer class="developer-dock"><div class="dock-api"><button class="dock-title" data-view="developer">Developer API &amp; Log JSON <span>&nearr;</span></button><code>chooseBid({ order, size, ceiling, capacity, seat }) =&gt; int | "pass"</code></div>
-    <div class="dock-tools"><span class="verified"><b>&#10003; Verified SHA-256</b><span>${shortHash()} / 60 REVEALS</span></span>
+    <div class="dock-tools"><span class="verified"><b>${verified ? "&#10003; Verified" : "&#10007; Unverified"} &middot; SHA-256 prefix <code title="${state.log.sha256}">${shortHash()}&hellip;</code></b><span title="Canonical JSON hashes schema, engine, seed, rules, bot descriptors, orders, both seat-swapped legs and their bid/event records, totals and winner; only the sha256 property is excluded.">duel hash = SHA256(seed, bots, seats) &middot; 60 reveals</span></span>
       <button data-action="export-log" title="Export complete duel log">${toolIcon("download")} Export Duel JSON</button><button data-action="import-log" title="Import and verify duel JSON">${toolIcon("upload")} Import Duel JSON</button></div></footer>`;
+}
+
+function selectedDuelLabel() {
+  return `<p class="selected-duel">Selected duel: <b>${escapeHtml(state.log.bots[0].name)} vs ${escapeHtml(state.log.bots[1].name)}</b> &middot; seed ${state.seed}</p>`;
 }
 
 function matchForm() {
@@ -224,15 +238,27 @@ function seatPanel(prefix, seat) {
   if (state.leg === 1) legScores[0] = state.log.legs[0].scores[botIndex];
   legScores[state.leg] = prefix.legScores[seat];
   const bid = event ? bidText(event.bids[seat]) : "?";
-  return `<section class="seat seat-${seat + 1}" aria-label="Seat ${seat + 1} ${escapeHtml(bot.name)}">
-    <div class="seat-heading"><span class="seat-tag">S${seat + 1}</span><h2>${escapeHtml(bot.name)}</h2><span class="policy-tag">${bot.id === "taktik-v2" ? "CAPACITY-AWARE" : bot.id === "marge" ? "MARGIN-FIRST" : "DETERMINISTIC"}</span></div>
+  return `<section class="seat seat-${seat + 1}${won ? " is-winner" : ""}" aria-label="Seat ${seat + 1} ${escapeHtml(bot.name)}">
+    <div class="seat-heading"><span class="seat-tag">S${seat + 1}</span><h2>${escapeHtml(bot.name)}</h2><span class="policy-tag" title="${escapeHtml(BOT_DESCRIPTIONS[bot.id] || "Bounded threshold policy with reserve and release order")}">STRATEGY: ${escapeHtml(strategyLabel(bot))}</span></div>
     <div class="bid-line"><div><span class="eyebrow">SEALED BID / REVEALED</span><strong class="bid-value">${bid}<small>${bid === "PASS" || bid === "?" ? "" : "PTS"}</small></strong></div>
-      <div class="bid-result"><b class="status ${status?.legal ? "positive" : "negative"}">${!status ? "SEALED" : status.legal ? "LEGAL" : status.reason.startsWith("PASS") ? "PASS" : "REJECTED"}</b><strong class="${won ? "ink-green" : ""}">${won ? `WIN +${event.payoff}` : event ? status.legal ? "OUTBID" : "NO BID" : "WAITING"}</strong><small>${status ? escapeHtml(reasonLabel(status.reason)) : "HIDDEN UNTIL REVEAL"}</small></div>
+      <div class="bid-result"><b class="status ${won ? "winner-badge" : status?.legal ? "positive" : "negative"}">${won ? "WINNER" : !status ? "SEALED" : status.legal ? "LEGAL" : status.reason.startsWith("PASS") ? "PASS" : "REJECTED"}</b><strong class="${won ? "ink-green" : ""}">${won ? `WIN +${event.payoff}` : event ? status.legal ? "OUTBID" : "NO BID" : "WAITING"}</strong><small>${status ? escapeHtml(reasonLabel(status.reason)) : "HIDDEN UNTIL REVEAL"}</small></div>
     </div>
-    <div class="capacity-heading"><b>CAPACITY</b><strong>${prefix.capacities[seat]}<span>/24</span></strong></div>
+    <div class="capacity-heading"><b>CAPACITY LEFT</b><strong>${prefix.capacities[seat]}<span>/24</span></strong></div>
     <div class="capacity-cells" role="img" aria-label="${prefix.capacities[seat]} of 24 capacity remaining">${Array.from({ length: 24 }, (_, i) => `<i class="${i < prefix.capacities[seat] ? "available" : "spent"}"></i>`).join("")}</div>
     <div class="seat-scores"><span>LEG 1 <b>${legScores[0]}</b></span><span>LEG 2 <b>${legScores[1]}</b></span><strong>TOTAL <b>${prefix.totals[botIndex]}</b></strong></div>
   </section>`;
+}
+
+function strategyLabel(bot) {
+  const labels = {
+    sprint: "Minimum legal bid when feasible",
+    marge: "Ceiling when feasible",
+    "taktik-v1": "Half gap +2 if cap<9, order<20",
+    "taktik-v2": "Reserve early; late ceiling bid",
+    "zufall-fix": "Seed/order/leg/seat 32-bit mix"
+  };
+  return labels[bot.id] ||
+    `m${bot.policy.markup}, max${bot.policy.maxSize}, r${bot.policy.reserve}, rel${bot.policy.releaseOrder}`;
 }
 
 function transport() {
@@ -250,7 +276,18 @@ function legSwitch() {
 
 function timeline() {
   return `<div class="timeline" role="group" aria-label="Thirty-order timeline">${state.log.legs[state.leg].events.map((event, i) =>
-    `<button data-order="${i + 1}" aria-label="Order ${i + 1}: ${i < state.order ? recordLabel(event) : "not revealed"}" ${state.order === i + 1 ? 'aria-current="step"' : ""} title="Order ${i + 1}: size ${event.size}, ceiling ${event.ceiling}" class="${i < state.order ? event.resolution === "SEAT_1_TIE" ? "event-tie" : event.winner ? "event-seat-" + event.winner : "event-pass" : "future"}">${i + 1}</button>`).join("")}</div>`;
+    `<button data-order="${i + 1}" aria-label="Order ${i + 1}: ${i < state.order ? recordLabel(event) : "not revealed"}" ${state.order === i + 1 ? 'aria-current="step"' : ""} title="Order ${i + 1}: size ${event.size}, ceiling ${event.ceiling}" class="${i < state.order ? eventClass(event) : "future"}">${i + 1}</button>`).join("")}</div>`;
+}
+
+function eventClass(event) {
+  if (event.resolution === "SEAT_1_TIE") return "event-tie";
+  if (event.winner === 1) return "event-seat-1";
+  if (event.winner === 2) return "event-seat-2";
+  return "event-pass";
+}
+
+function orderLegend() {
+  return `<div class="event-legend arena-legend" aria-label="Revealed order result colors"><span><i class="event-swatch event-seat-1"></i>S1 win</span><span><i class="event-swatch event-seat-2"></i>S2 win</span><span><i class="event-swatch event-tie"></i>tie &rarr; S1</span><span><i class="event-swatch event-pass"></i>unfilled/pass</span></div>`;
 }
 
 function curve(kind, prefix) {
@@ -266,39 +303,24 @@ function curve(kind, prefix) {
   const endValues = values.map(series => series.at(-1));
   return `<figure class="curve"><figcaption><b>${capacity ? "CAPACITY REMAINING" : "LEG SCORE"}</b><span><i class="line-key s1"></i>S1 ${endValues[0]} <i class="line-key s2"></i>S2 ${endValues[1]}</span></figcaption>
     <svg viewBox="0 0 560 78" role="img" aria-label="${capacity ? "Capacity" : "Score"} through order ${state.order}, Seat 1 ${endValues[0]}, Seat 2 ${endValues[1]}">
+      ${state.view === "replay" && state.order < 30 ? `<rect class="unrevealed-zone" x="${30 + state.order / 30 * 510}" y="10" width="${(30 - state.order) / 30 * 510}" height="48"/><text class="unrevealed-label" x="${Math.min(30 + state.order / 30 * 510 + 12, 355)}" y="25">UNREVEALED &middot; ${state.order + 1}&ndash;30</text>` : ""}
       <path d="M30 10H540 M30 34H540 M30 58H540" class="grid-lines"/><text x="0" y="16">${max}</text><text x="9" y="62">0</text><text x="29" y="76">0</text><text x="278" y="76">15</text><text x="522" y="76">30</text>
       ${values.map((series, i) => `<polyline points="${points(series)}" class="series seat-line-${i + 1}"/>`).join("")}
-      <path d="M${30 + state.order / 30 * 510} 6V61" class="cursor-line"/>
+      <path d="M${30 + state.order / 30 * 510} 6V61" class="playback-head"/>
     </svg></figure>`;
 }
 
 function recentRecords(prefix) {
   const revealed = state.log.legs[state.leg].events.slice(0, prefix.orderIndex);
-  if (revealed.length < 4) return revealed.slice(-3).sort((a, b) => a.order - b.order);
-  const current = revealed.at(-1);
-  const selected = [current];
-  const wanted = [
-    event => event.resolution === "LOWEST_LEGAL_BID",
-    event => event.decisions.some(decision => decision.reason === "PASS_CAPACITY"),
-    event => event.resolution === "SEAT_1_TIE"
-  ];
-  for (const predicate of wanted) {
-    const event = [...revealed].reverse().find(item => !selected.includes(item) && predicate(item));
-    if (event) selected.push(event);
-    if (selected.length === 3) break;
-  }
-  for (const event of [...revealed].reverse()) {
-    if (selected.length === 3) break;
-    if (!selected.includes(event)) selected.push(event);
-  }
-  return selected.sort((a, b) => a.order - b.order);
+  return revealed.slice(-3);
 }
 
 function decisionTitle(event) {
   if (event.resolution === "SEAT_1_TIE") return `EQUAL BID ${event.bids[0]} / TIE TO SEAT 1`;
-  if (event.resolution === "NO_WINNER") return "NO WINNER / NEITHER BID LEGAL";
-  if (event.resolution === "ONLY_LEGAL_BID") return `SEAT ${event.winner} WINS / ONLY LEGAL BID`;
-  return `SEAT ${event.winner} WINS / LOWEST LEGAL BID`;
+  if (event.resolution === "NO_WINNER") return "NO WINNER / NO LEGAL BID";
+  if (event.resolution === "ONLY_LEGAL_BID") return `ONLY LEGAL BID / SEAT ${event.winner} WINS`;
+  const other = event.winner === 1 ? 1 : 0;
+  return `LOWEST LEGAL BID WINS &middot; ${event.bids[event.winner - 1]} BEATS ${event.bids[other]}`;
 }
 
 function decisionDetail(event) {
@@ -328,7 +350,7 @@ function reasonLabel(reason) {
   })[reason] || reason;
 }
 
-function onClick(event) {
+async function onClick(event) {
   const button = event.target.closest("button, a[data-action]");
   if (!button) return;
   if (button.dataset.view) {
@@ -359,6 +381,15 @@ function onClick(event) {
     case "next": stopPlayback(); advance(1); break;
     case "play": togglePlayback(); break;
     case "dismiss": state.notice = ""; break;
+    case "copy-hash":
+      try {
+        await navigator.clipboard.writeText(state.log.sha256);
+        state.notice = "Full 64-character SHA-256 copied.";
+      } catch {
+        state.notice = "Clipboard unavailable. The full digest is in Export Duel JSON.";
+      }
+      render();
+      return;
     case "import-log": document.querySelector("#log-file").click(); return;
     case "export-log": download(exportDuelLogJson(state.log), `botarena-${state.seed}-${shortHash()}.json`); return;
     case "json-log": state.jsonMode = "log"; state.jsonDraft = ""; break;
@@ -518,16 +549,6 @@ function replayLink(row) {
   return "?" + query;
 }
 
-function uniqueChanges(rows) {
-  const seen = new Set();
-  return rows.filter(row => {
-    const key = `${row.seed}/${row.opponent}/${row.leg}/${row.order}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
 function currentJson() {
   return state.jsonMode === "log" ? exportDuelLogJson(state.log) : JSON.stringify(EXAMPLE_PRESET, null, 2);
 }
@@ -564,7 +585,8 @@ function boundedCursor(value, min, max, fallback) {
 function toolIcon(name) {
   const icons = {
     reset: "&#8634;", back: "&larr;", next: "&rarr;", play: "&#9654;",
-    pause: "&#10074;&#10074;", download: "&darr;", upload: "&uarr;"
+    pause: "&#10074;&#10074;", download: "&darr;", upload: "&uarr;", copy: "&#10697;",
+    s1: "&#9632;", s2: "&#9632;", tie: "&#9632;", pass: "&#9632;"
   };
   return `<span class="tool-symbol" aria-hidden="true">${icons[name]}</span>`;
 }
@@ -572,6 +594,7 @@ function toolIcon(name) {
 function shortHash() { return state.log.sha256.slice(0, 8); }
 function bidText(bid) { return bid === "pass" ? "PASS" : String(bid); }
 function fixed(value, places = 1) { return value.toFixed(places); }
+function groupedInteger(value) { return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
 function signed(value, places = 1) { return (value > 0 ? "+" : "") + value.toFixed(places); }
 function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, char => ({

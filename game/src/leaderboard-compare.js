@@ -40,7 +40,7 @@ export function runRoundRobinLeaderboard(bots = BUILTIN_BOTS, seeds = FIXED_SEED
     cell.average = cell.games && cell.sum !== 0 ? cell.sum / cell.games : 0;
   }
   for (const row of standings) row.average = row.score / row.games;
-  standings.sort((a, b) => b.points - a.points || b.score - a.score || (a.id < b.id ? -1 : 1));
+  standings.sort((a, b) => b.points - a.points || b.score - a.score || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return { seeds: [...seeds], bots: bots.map(bot => bot.id), standings, matrix, games, duelCount: games.length };
 }
 
@@ -83,6 +83,7 @@ export function compareBotVersions(versionX, versionY, opponents, seeds = FIXED_
             if (before.winner !== after.winner || payoffX !== payoffY) {
               changedOrders.push({
                 seed, opponent: opponent.id, opponentName: opponent.name, swapped,
+                versionSeat: side + 1, size: before.size, cost: before.cost,
                 leg: leg + 1, order: order + 1, bidX: before.bids[seat], bidY: after.bids[seat],
                 payoffX, payoffY, delta: payoffY - payoffX,
                 winnerX: before.winner, winnerY: after.winner,
@@ -106,7 +107,8 @@ export function compareBotVersions(versionX, versionY, opponents, seeds = FIXED_
   const winsX = rows.reduce((sum, row) => sum + row.wins[0], 0);
   const winsY = rows.reduce((sum, row) => sum + row.wins[1], 0);
   changedOrders.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || a.seed - b.seed ||
-    a.leg - b.leg || a.order - b.order || Number(a.swapped) - Number(b.swapped));
+    (a.opponent < b.opponent ? -1 : a.opponent > b.opponent ? 1 : 0) || a.versionSeat - b.versionSeat ||
+    a.leg - b.leg || a.order - b.order);
   return {
     versionX: x, versionY: y, seeds: [...seeds], opponents: rows,
     gamesPerVersion, averageX: scoreX / gamesPerVersion, averageY: scoreY / gamesPerVersion,

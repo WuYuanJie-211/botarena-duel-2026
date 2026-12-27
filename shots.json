@@ -1,6 +1,6 @@
 [
   { "name": "1-arena.png", "query": "?shot=arena&seed=202612&a=taktik-v1&b=zufall-fix&leg=2&order=12" },
-  { "name": "2-replay.png", "query": "?shot=replay&seed=42&a=taktik-v1&b=zufall-fix&leg=1&order=24" },
-  { "name": "3-leaderboard.png", "query": "?shot=leaderboard&seed=202612&leg=1&order=14" },
-  { "name": "4-compare.png", "query": "?shot=compare&seed=202612&leg=1&order=14" }
+  { "name": "2-replay.png", "query": "?shot=replay&seed=2718&a=sprint&b=zufall-fix&leg=1&order=8" },
+  { "name": "3-leaderboard.png", "query": "?shot=leaderboard&seed=202612&a=taktik-v1&b=zufall-fix&leg=1&order=14" },
+  { "name": "4-compare.png", "query": "?shot=compare&seed=202612&a=taktik-v1&b=zufall-fix&leg=1&order=14" }
 ]
